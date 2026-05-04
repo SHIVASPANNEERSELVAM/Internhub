@@ -25,48 +25,58 @@ export const scrapeInternshala = async (keywords: string = '') => {
         const page = await browser.newPage();
         await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36');
 
-        const searchUrl = keywords
-            ? `https://internshala.com/internships/keywords-${encodeURIComponent(keywords)}`
-            : 'https://internshala.com/internships';
+        let allResults: any[] = [];
+        for (let pageNum = 1; pageNum <= 5; pageNum++) {
+            const searchUrl = keywords
+                ? `https://internshala.com/internships/keywords-${encodeURIComponent(keywords)}/page-${pageNum}`
+                : `https://internshala.com/internships/page-${pageNum}`;
 
-        await page.goto(searchUrl, { waitUntil: 'networkidle2', timeout: 60000 });
+            console.log(`📄 Scraping Internshala page ${pageNum}...`);
+            await page.goto(searchUrl, { waitUntil: 'networkidle2', timeout: 60000 });
 
-        // Handle Modal if it appears
-        try {
-            await page.waitForSelector('#close_popup', { timeout: 5000 });
-            await page.click('#close_popup');
-        } catch (e) { }
+            // Handle Modal if it appears
+            try {
+                await page.waitForSelector('#close_popup', { timeout: 3000 });
+                await page.click('#close_popup');
+            } catch (e) { }
 
-        const results = await page.evaluate(() => {
-            const items = document.querySelectorAll('.individual_internship');
-            return Array.from(items).map(item => {
-                const title = item.querySelector('.job-internship-name')?.textContent?.trim() ||
-                    item.querySelector('.heading_3_l3')?.textContent?.trim() || '';
-                const company = item.querySelector('.company-name')?.textContent?.trim() ||
-                    item.querySelector('.heading_4_5')?.textContent?.trim() || '';
-                const location = item.querySelector('.locations span')?.textContent?.trim() ||
-                    item.querySelector('.location_link')?.textContent?.trim() || '';
-                const linkElement = item.querySelector('a.job-title-href') as HTMLAnchorElement ||
-                    item.querySelector('.view_detail_button') as HTMLAnchorElement ||
-                    item.querySelector('a') as HTMLAnchorElement;
-                const link = linkElement?.href || '';
-                const stipend = item.querySelector('.stipend')?.textContent?.trim() || 'Undisclosed';
-                const skillElements = item.querySelectorAll('.tags_container .individual_tag, .round_tabs');
-                const skills = Array.from(skillElements).map(s => s.textContent?.trim() || '').filter(Boolean);
-                const durationEl = item.querySelectorAll('.other_detail_item, .item_body');
-                let duration = '';
-                durationEl.forEach(el => {
-                    const text = el.textContent?.trim() || '';
-                    if (text.toLowerCase().includes('month') || text.toLowerCase().includes('week')) {
-                        duration = text;
-                    }
+            const pageResults = await page.evaluate(() => {
+                const items = document.querySelectorAll('.individual_internship');
+                return Array.from(items).map(item => {
+                    const title = item.querySelector('.job-internship-name')?.textContent?.trim() ||
+                        item.querySelector('.heading_3_l3')?.textContent?.trim() || '';
+                    const company = item.querySelector('.company-name')?.textContent?.trim() ||
+                        item.querySelector('.heading_4_5')?.textContent?.trim() || '';
+                    const location = item.querySelector('.locations span')?.textContent?.trim() ||
+                        item.querySelector('.location_link')?.textContent?.trim() || '';
+                    const linkElement = item.querySelector('a.job-title-href') as HTMLAnchorElement ||
+                        item.querySelector('.view_detail_button') as HTMLAnchorElement ||
+                        item.querySelector('a') as HTMLAnchorElement;
+                    const link = linkElement?.href || '';
+                    const stipend = item.querySelector('.stipend')?.textContent?.trim() || 'Undisclosed';
+                    const skillElements = item.querySelectorAll('.tags_container .individual_tag, .round_tabs');
+                    const skills = Array.from(skillElements).map(s => s.textContent?.trim() || '').filter(Boolean);
+                    const durationEl = item.querySelectorAll('.other_detail_item, .item_body');
+                    let duration = '';
+                    durationEl.forEach(el => {
+                        const text = el.textContent?.trim() || '';
+                        if (text.toLowerCase().includes('month') || text.toLowerCase().includes('week')) {
+                            duration = text;
+                        }
+                    });
+                    return { title, company, location, link, stipend, skills, duration };
                 });
-                return { title, company, location, link, stipend, skills, duration };
             });
-        });
+
+            if (pageResults.length === 0) break;
+            allResults = [...allResults, ...pageResults];
+            
+            // Random delay to avoid detection
+            await new Promise(r => setTimeout(r, 1000 + Math.random() * 2000));
+        }
 
         let savedCount = 0;
-        for (const data of results) {
+        for (const data of allResults) {
             if (!data.title || !data.company || !data.link) continue;
             const cleanData = {
                 title: cleanText(data.title),
@@ -105,8 +115,15 @@ export const scrapeLinkedIn = async (keywords: string = 'Internship') => {
         const page = await browser.newPage();
         await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36');
 
-        const url = `https://www.linkedin.com/jobs/search?keywords=${encodeURIComponent(keywords)}&location=India&geoId=102713980&f_TP=1%2C2&f_E=1`;
+        const url = `https://www.linkedin.com/jobs/search?keywords=${encodeURIComponent(keywords)}&location=India&geoId=102713980&f_TPR=r86400&f_E=1`; // Past 24 hours
         await page.goto(url, { waitUntil: 'networkidle2', timeout: 60000 });
+        
+        // Wait for results to load fully
+        await new Promise(r => setTimeout(r, 2000 + Math.random() * 3000));
+        
+        // Scroll to load more (AJAX)
+        await page.evaluate(() => window.scrollBy(0, 1000));
+        await new Promise(r => setTimeout(r, 2000));
 
         const results = await page.evaluate(() => {
             const cards = document.querySelectorAll('.base-search-card');
@@ -158,6 +175,8 @@ export const scrapeIndeed = async (keywords: string = 'internship') => {
         await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
 
         await page.goto(`https://in.indeed.com/jobs?q=${encodeURIComponent(keywords)}&l=India&fromage=1`, { waitUntil: 'networkidle2' });
+        
+        await new Promise(r => setTimeout(r, 3000 + Math.random() * 2000));
 
         const results = await page.evaluate(() => {
             const jobs = document.querySelectorAll('.job_seen_beacon');
@@ -208,9 +227,9 @@ export const scrapeAdzuna = async (keywords: string = 'internship') => {
 
     try {
         let totalSaved = 0;
-        // Fetch top 3 pages to get more results
-        for (let page = 1; page <= 3; page++) {
-            const url = `https://api.adzuna.com/v1/api/jobs/in/search/${page}?app_id=${appId}&app_key=${appKey}&results_per_page=50&content-type=application/json&what=${encodeURIComponent(keywords)}`;
+        // Fetch top 10 pages to get more results (up to 500)
+        for (let pageNum = 1; pageNum <= 10; pageNum++) {
+            const url = `https://api.adzuna.com/v1/api/jobs/in/search/${pageNum}?app_id=${appId}&app_key=${appKey}&results_per_page=50&content-type=application/json&what=${encodeURIComponent(keywords)}`;
             const res = await fetch(url);
             const data = await res.json();
 

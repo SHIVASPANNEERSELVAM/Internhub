@@ -134,7 +134,7 @@ export default function Register() {
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
-            setStep(3);
+            setStep(2);
         } catch (err: any) {
             setError(err.message);
         } finally {
@@ -209,7 +209,6 @@ export default function Register() {
                             </div>
                         )}
 
-                        <div className="animate-fade-in-up">
                         <div className="animate-fade-in-up">
                             {showHybridForm ? (
                                 <form className="space-y-6" onSubmit={handleGoogleHybridSignup}>
@@ -301,28 +300,7 @@ export default function Register() {
                                         </form>
                                     )}
 
-                                    {step === 3 && (
-                                        <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); setStep(2); }}>
-                                            <h3 className="text-lg font-black font-outfit uppercase tracking-widest text-slate-900 mb-4">Security Protocol</h3>
-                                            {formData.securityQuestions.map((q, idx) => (
-                                                <div key={idx}>
-                                                    <label className="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">{q.question}</label>
-                                                    <input
-                                                        type="text"
-                                                        required
-                                                        className="input-field bg-slate-50/50 border-slate-200 text-slate-900"
-                                                        value={formData.securityQuestions[idx].answer}
-                                                        onChange={e => {
-                                                            const nq = [...formData.securityQuestions];
-                                                            nq[idx].answer = e.target.value;
-                                                            setFormData({...formData, securityQuestions: nq});
-                                                        }}
-                                                    />
-                                                </div>
-                                            ))}
-                                            <button type="submit" className="w-full btn-primary py-4 font-black uppercase tracking-widest">Verify Identity</button>
-                                        </form>
-                                    )}
+
 
                                     {step === 2 && (
                                         <form className="space-y-6" onSubmit={handleVerifyOTP}>
@@ -375,8 +353,7 @@ export default function Register() {
                             </div>
                         </div>
                     </div>
-                </div>
-            </main>
-        </div>
+                </main>
+            </div>
     );
 }

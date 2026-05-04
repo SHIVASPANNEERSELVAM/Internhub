@@ -78,7 +78,6 @@ export const Layout = () => {
         { icon: Bookmark, label: t.SavedItems, path: '/saved' },
         { icon: ClipboardList, label: t.MyApplications, path: '/applications' },
         { icon: PenTool, label: t.EssayWriter, path: '/essay' },
-        { icon: MessageCircle, label: t.Support, path: '/support' },
         { icon: HelpCircle, label: t.FAQ, path: '/faq' },
         { icon: Settings, label: t.Settings, path: '/settings' },
     ];

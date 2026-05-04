@@ -15,18 +15,17 @@ export const scrapeScholarships = async (category: string = '') => {
         const page = await browser.newPage();
         await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36');
 
-        const url = category
-            ? `https://www.buddy4study.com/scholarships/${category.toLowerCase().replace(/\s+/g, '-')}`
-            : 'https://www.buddy4study.com/scholarships';
+    const categories = category ? [category] : ['Merit-Based', 'Girls', 'State-Government', 'International', 'College'];
+    let savedTotal = 0;
+
+    for (const cat of categories) {
+        console.log(`📑 Scraping Buddy4Study category: ${cat}...`);
+        const url = `https://www.buddy4study.com/scholarships/${cat.toLowerCase().replace(/\s+/g, '-')}`;
 
         await page.goto(url, { waitUntil: 'networkidle2', timeout: 60000 });
         const html = await page.content();
         const $ = cheerio.load(html);
 
-        let savedCount = 0;
-
-        // We removed Strategy 1 because it scraped category aggregate pages (like "Top Scholarships for Uttar Pradesh") instead of specific scholarships.
-        
         // Strategy 2: DOM-based Featured Scholarships
         const cards = $('.scholarships-inner-card, .scholarship-card, [class*="inner-card"]');
         cards.each((_, el) => {
@@ -35,7 +34,7 @@ export const scrapeScholarships = async (category: string = '') => {
             const provider = cleanText($(el).find('p, .provider').first().text()) || 'Buddy4Study Partner';
 
             if (title && link) {
-                const isFemale = title.toLowerCase().includes('girl') || title.toLowerCase().includes('women');
+                const isFemale = title.toLowerCase().includes('girl') || title.toLowerCase().includes('women') || cat === 'Girls';
                 const fullLink = link.startsWith('http') ? link : `https://www.buddy4study.com${link}`;
 
                 Scholarship.findOneAndUpdate(
@@ -44,7 +43,7 @@ export const scrapeScholarships = async (category: string = '') => {
                         title,
                         provider,
                         official_website: fullLink,
-                        description: `Featured scholarship: ${title}. Managed by ${provider}.`,
+                        description: `${cat} scholarship: ${title}. Managed by ${provider}.`,
                         is_verified: true,
                         is_active: true,
                         gender: isFemale ? 'Female' : 'All',
@@ -55,11 +54,15 @@ export const scrapeScholarships = async (category: string = '') => {
                     },
                     { upsert: true }
                 ).catch(() => { });
-                savedCount++;
+                savedTotal++;
             }
         });
+        
+        // Short delay between categories
+        await new Promise(r => setTimeout(r, 2000));
+    }
 
-        logSuccess(`Scholarships (Buddy4Study${category ? ` - ${category}` : ''})`, savedCount);
+    logSuccess(`Scholarships (Buddy4Study${category ? ` - ${category}` : ' - MULTI'})`, savedTotal);
 
     } catch (err) {
         logError('Scholarships', err);
@@ -82,11 +85,12 @@ export const scrapeNSP = async (keywords: string = '') => {
         const schemes = await page.evaluate(() => {
             const items: any[] = [];
             // Target scheme rows and accordions
-            document.querySelectorAll('.scheme-item, tr, .scheme-row, .accordion-body').forEach(row => {
+            document.querySelectorAll('.scheme-item, tr, .scheme-row, .accordion-body, .scheme-listing, .panel-body, li').forEach(row => {
                 const text = row.textContent?.trim() || '';
-                if (text.toLowerCase().includes('scholarship') || text.toLowerCase().includes('scheme')) {
-                    const title = row.querySelector('td:nth-child(2), .title, h3, h4')?.textContent?.trim() || text.substring(0, 100);
-                    if (title.length > 15) {
+                const keywords = ['scholarship', 'scheme', 'award', 'financial assistance', 'prizemoney'];
+                if (keywords.some(k => text.toLowerCase().includes(k))) {
+                    const title = row.querySelector('td:nth-child(2), .title, h3, h4, .scheme-name')?.textContent?.trim() || text.substring(0, 100);
+                    if (title.length > 20 && title.length < 300) {
                         items.push({ title, link: 'https://scholarships.gov.in/' });
                     }
                 }

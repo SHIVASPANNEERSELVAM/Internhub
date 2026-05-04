@@ -8,10 +8,10 @@ import { User } from '../models/User';
 
 export const startScheduler = () => {
 
-    // INTERNHUB_PHASE1_UPDATE: Scraping every 8 hours (00:00, 08:00, 16:00)
-    cron.schedule('0 0,8,16 * * *', async () => {
+    // INTERNHUB_PHASE1_UPDATE: Scraping every 12 hours (00:00, 12:00)
+    cron.schedule('0 0,12 * * *', async () => {
         try {
-            console.log('⏰ Running scheduled Daily Scraping Module (3x Daily)...');
+            console.log('⏰ Running scheduled Daily Scraping Module (2x Daily)...');
 
             // 1. General Scraping
             await scrapeInternshala();
@@ -85,6 +85,6 @@ export const startScheduler = () => {
         }
     });
 
-    console.log('🚀 Scheduler Initialized (Scraping every 8 hours at 00:00, 08:00, 16:00)');
+    console.log('🚀 Scheduler Initialized (Scraping every 12 hours at 00:00, 12:00)');
 };
 
